@@ -1195,7 +1195,11 @@ function tagPage() {
         //    were written atomically by /api/calibrations/capture. Read all
         //    three so the tag page can reproduce the as-found/as-left sheet.
         if (this.isInstrument) {
-          const cRes = await fetch(`${PB}/api/collections/calibrations/records?filter=(${tf})&sort=-performed_at,-created&perPage=200`);
+          // Own filter here: the `tf` above is scoped to the signed-in warranty
+          // block, and calibration standing is public (an accountless scan of an
+          // instrument tag must render).
+          const cf = encodeURIComponent(`tag='${this.tag.id}'`);
+          const cRes = await fetch(`${PB}/api/collections/calibrations/records?filter=(${cf})&sort=-performed_at,-created&perPage=200`);
           if (cRes.ok) this.calibrations = (await cRes.json()).items;
           if (this.calibrations.length) {
             const ors = this.calibrations.map(c => `calibration='${c.id}'`).join(' || ');

@@ -162,6 +162,20 @@ try {
       seen(body, who, "logged check appears in the tag's check history");
     }
   }
+
+  // ---- 5. an instrument tag renders, accountless ---------------------------
+  // Instrument tags take a second load path (the calibration ledger, ADR 0016)
+  // that the pump picked above never exercises. A variable scoped to the
+  // signed-in block once leaked into that path and every FIT/LIT/PIT page
+  // threw "Could not reach the server" -- a dead field tier the first four
+  // checks could not see.
+  console.log("==> 5. an instrument tag renders with no account");
+  const inst = tagList.items.find((t) => /^instrument_/.test(t.tag_type || ""));
+  if (!inst) bad("seed has no instrument tag to exercise the calibration path");
+  else {
+    body = await openTag(`${BASE}/t/${encodeURIComponent(inst.tag_number)}`);
+    seen(body, "INSTRUMENT CALIBRATION", `instrument tag ${inst.tag_number} renders its calibration section`);
+  }
 } catch (e) {
   bad(`unexpected failure: ${e.message}`);
 } finally {

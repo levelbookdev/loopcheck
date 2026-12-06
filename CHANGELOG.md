@@ -12,6 +12,12 @@ Next milestone is **M2 — Shutdown Runbooks + Punch List** (→ v0.10.0). See
 
 ### Fixed
 
+- **Instrument tag pages render again.** Since the auth lockdown
+  (`c2279b4`, ADR 0011), the calibration load used a filter variable scoped to
+  the signed-in warranty block, so every instrument tag (FIT/LIT/PIT) failed
+  with "Could not reach the server", signed in or not. The calibration read now
+  builds its own filter. The browser smoke gained a fifth check that opens an
+  instrument tag accountless (7 → 8 assertions); it fails on the old code.
 - **The turnover golden vector is now enforced and tested.** It was a
   `console.log` at hook load: on canonicalization drift it printed one line to a
   server console and kept sealing packages with `content_hash` values no
