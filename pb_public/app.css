@@ -51,10 +51,12 @@ header.bar {
 }
 
 h1 { font-size: 26px; font-weight: 800; letter-spacing: -0.01em; }
+/* Section headings are the landmarks on a long phone page, so they are full
+   ink at body size or larger, never the smallest grey text on the screen. */
 h2.section {
-  font-size: 12px; font-weight: 700; letter-spacing: .14em;
-  text-transform: uppercase; color: var(--steel);
-  margin: 26px 0 10px;
+  font-size: 16px; font-weight: 800; letter-spacing: .06em;
+  text-transform: uppercase; color: var(--ink);
+  margin: 28px 0 10px;
 }
 .meta { color: var(--steel); font-size: 14px; margin-top: 2px; }
 .mono { font-family: ui-monospace, "SF Mono", Consolas, monospace; }
@@ -87,6 +89,11 @@ h2.section {
 .card:hover { background: var(--wash); }
 .card .title { font-size: 18px; font-weight: 700; }
 .card .sub { color: var(--steel); font-size: 14px; margin-top: 2px; }
+button.card { width: 100%; text-align: left; background: none; font: inherit; color: inherit; cursor: pointer; }
+/* Office setup rows: still a clear tap target, but lighter than the rows a
+   crew comes to the page for. */
+.card.quiet { border-color: var(--line); }
+.card.quiet .title { font-size: 16px; }
 
 /* Severity chips + count badges */
 .chip {
@@ -113,6 +120,10 @@ h2.section {
 .punch.sev-A { border-left-color: var(--sev-a); }
 .punch.sev-B { border-left-color: var(--sev-b); }
 .punch.sev-C { border-left-color: var(--sev-c); }
+/* Severity shows on the left bar, the chip, and the group header. The item
+   text stays ink: amber on white is too faint to read in sun. */
+.punch.sev-A, .punch.sev-B, .punch.sev-C { color: var(--ink); }
+.punch.loto-apply .desc { color: var(--sev-a); }
 .punch.closed { opacity: .55; }
 .punch .desc { font-size: 16px; font-weight: 600; }
 .punch .line { color: var(--steel); font-size: 13px; margin-top: 4px; }
@@ -157,10 +168,17 @@ button.go:disabled { background: var(--line); color: var(--steel); cursor: defau
 button.go:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
   outline: 3px solid var(--safety); outline-offset: 2px;
 }
+/* Text-style actions are still glove targets: 44px tall even though they
+   look like links. */
 button.link {
   background: none; border: none; cursor: pointer; padding: 0;
-  font: inherit; font-size: 14px; font-weight: 700;
+  min-height: 44px; display: inline-flex; align-items: center;
+  font: inherit; font-size: 15px; font-weight: 700;
   color: var(--steel); text-decoration: underline;
+}
+a.more {
+  display: inline-flex; align-items: center; min-height: 44px;
+  font-size: 15px; font-weight: 700;
 }
 
 /* Disabled stub button with a "coming soon" note */

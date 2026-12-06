@@ -18,6 +18,10 @@ Next milestone is **M2 — Shutdown Runbooks + Punch List** (→ v0.10.0). See
   with "Could not reach the server", signed in or not. The calibration read now
   builds its own filter. The browser smoke gained a fifth check that opens an
   instrument tag accountless (7 → 8 assertions); it fails on the old code.
+- **The service cutover board no longer scrolls sideways on a phone.** Under
+  600px, station and the stale-notice warning move under the address and the
+  size column drops, so the amber "noticed Nd ago" stays on screen.
+
 - **The turnover golden vector is now enforced and tested.** It was a
   `console.log` at hook load: on canonicalization drift it printed one line to a
   server console and kept sealing packages with `content_hash` values no
@@ -30,6 +34,16 @@ Next milestone is **M2 — Shutdown Runbooks + Punch List** (→ v0.10.0). See
   ([DECISIONS D26](docs/DECISIONS.md#d26--adr-0010-accepted-the-golden-vector-was-not-a-test-until-it-was-made-one)).
 
 ### Changed
+
+- **Field UI pass (task 125).** Section headings are 16px full ink, not 12px
+  grey. Punch item text is ink; severity stays on the bar, chip, and group
+  header (amber text was ~3.7:1 on white). Text-style actions (`Refresh`,
+  `Close this item →`) are 44px tap targets. The punch list's print and CSV
+  buttons share one row. Project home leads with the project list, with new
+  project and the import/label tools in a quieter Office setup section.
+  Headings that repeated their button are gone, and data-model and tier wording
+  ("append-only ledger", "free CSV", "the paid tier", "no self-signup") is off
+  the working screens. Landing screenshots refreshed.
 
 - **Smoke test expanded 89 → 94 assertions** (the turnover build seal).
 - **ADR 0010 (Signatures & the turnover package) is Accepted.** No behavior

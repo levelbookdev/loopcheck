@@ -321,8 +321,8 @@
         <span x-text="closedCount"></span> closed item<span x-show="closedCount !== 1">s</span> on this tag.
       </p>
 
-      <!-- ===== Flag a punch item ===== -->
-      <h2 class="section">Flag a punch item</h2>
+      <!-- ===== Flag a punch item: the button sits under the open list it adds to,
+           with no heading of its own (a heading would only repeat the button). ===== -->
       <template x-if="!showFlag">
         <button class="go" @click="showFlag = true">Flag punch item</button>
       </template>
@@ -436,13 +436,12 @@
         </div>
       </template>
 
-      <!-- ===== Log a check ===== -->
-      <h2 class="section">Log a check</h2>
+      <!-- ===== Checks: log one (the history has its own heading below) ===== -->
+      <h2 class="section">Checks</h2>
       <a class="go secondary" style="display:flex; align-items:center; justify-content:center; text-decoration:none"
          :href="'/check.html?tag=' + tag.id">Log check</a>
       <p class="meta" style="margin-top:6px">
-        Runs a checklist for this equipment and writes it to the signed,
-        append-only ledger.
+        Runs a checklist for this equipment. Once signed, it can't be edited.
       </p>
 
       <!-- Rotation & VFD check (ADR 0008): the dedicated glove-sized capture
@@ -453,8 +452,8 @@
           <a class="go secondary" style="display:flex; align-items:center; justify-content:center; text-decoration:none; margin-top:10px"
              :href="'/rotation_check.html?tag=' + tag.id">Log rotation &amp; VFD check</a>
           <p class="meta" style="margin-top:6px">
-            Records Hand and Auto rotation together and reads the pair — flagging
-            a software conflict (do NOT swap leads) apart from a hardware fault.
+            Records Hand and Auto rotation together. If only one runs backward,
+            it's a VFD setting: do NOT swap leads.
           </p>
         </div>
       </template>
@@ -626,7 +625,7 @@
         </div>
       </template>
       <p class="meta" style="margin-top:8px">
-        <a :href="'/closeout.html?project=' + tag.project">Closeout dashboard →</a>
+        <a class="more" :href="'/closeout.html?project=' + tag.project">Closeout dashboard →</a>
       </p>
 
       <!-- Warranty claims: a close-once ledger (ADR 0005). Open and update
@@ -706,7 +705,7 @@
         <p class="empty">No LOTO events recorded for this tag.</p>
       </template>
       <template x-for="e in lotoEvents" :key="e.id">
-        <div class="punch" :class="e.action === 'apply' ? 'sev-A' : 'closed'">
+        <div class="punch" :class="e.action === 'apply' ? 'sev-A loto-apply' : 'closed'">
           <span class="desc">
             <span x-text="e.action === 'apply' ? 'APPLY' : 'RELEASE'"></span>
             — <span x-text="e.lock_holder_name"></span><span x-show="e.company_or_trade" x-text="' (' + e.company_or_trade + ')'"></span>

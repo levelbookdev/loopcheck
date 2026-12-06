@@ -43,7 +43,10 @@
   .punch .status-closed { font-weight: 800; color: var(--steel); }
 
   .toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 14px 0; }
-  .toolbar button.go { width: auto; min-width: 190px; margin-top: 0; }
+  /* Office actions share one short row so the list itself starts near the top
+     of a phone screen. */
+  .toolbar button.go { width: auto; flex: 1 1 0; min-width: 0; min-height: 48px; font-size: 15px; margin-top: 0; }
+  .toolbar label { flex-basis: 100%; }
   .toolbar label { font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
   .toolbar input[type=checkbox] { width: 22px; height: 22px; min-height: 0; }
 

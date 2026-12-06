@@ -69,6 +69,22 @@
   .legend .cell { width: 22px; height: 18px; font-size: 9px; }
   .legend span { display: flex; gap: 5px; align-items: center; }
 
+  .sta-inline, .warn-inline { display: none; }
+  .sta-inline { font-family: ui-monospace, Consolas, monospace; font-weight: 400; font-size: 13px; color: var(--steel); }
+  .warn-inline { color: var(--sev-b); font-weight: 700; font-size: 13px; margin-top: 2px; }
+
+  /* Phone: the board must not scroll sideways (the stale warning was
+     off-screen right at 390px). Drop station, size, and the warning column
+     to under the address, and tighten the phase strip. */
+  @media (max-width: 600px) {
+    .board th.c-sta, .board td.sta, .board th.c-size, .board td.size,
+    .board th.noprint, .board td.warnrow { display: none; }
+    .sta-inline, .warn-inline { display: block; }
+    .board td, .board th { padding: 6px 4px; }
+    .strip { gap: 2px; }
+    .cell { width: 22px; height: 26px; }
+  }
+
   @media print {
     @page { size: letter landscape; margin: 0.5in; }
     body { max-width: none; padding: 0; }
@@ -141,9 +157,9 @@
           <table class="board">
             <thead>
               <tr>
-                <th>Station</th>
+                <th class="c-sta">Station</th>
                 <th>Address</th>
-                <th>Size</th>
+                <th class="c-size">Size</th>
                 <th>Phases</th>
                 <th>Punch</th>
                 <th class="noprint"></th>
@@ -153,8 +169,14 @@
               <template x-for="s in visible" :key="s.id">
                 <tr class="svc" @click="window.location = '/s/' + s.id">
                   <td class="sta" x-text="s.station || '—'"></td>
-                  <td class="addr"><a :href="'/s/' + s.id" @click.stop x-text="s.address"></a></td>
-                  <td x-text="s.service_size || ''"></td>
+                  <td class="addr">
+                    <a :href="'/s/' + s.id" @click.stop x-text="s.address"></a>
+                    <!-- Phone only: station and the stale-notice warning ride under the
+                         address, so the exception stays on screen without sideways scroll. -->
+                    <div class="sta-inline" x-show="s.station" x-text="'Sta ' + s.station"></div>
+                    <div class="warn-inline noprint" x-show="staleFor(s.id)" x-text="'⚠ noticed ' + staleFor(s.id) + 'd ago'"></div>
+                  </td>
+                  <td class="size" x-text="s.service_size || ''"></td>
                   <td>
                     <div class="strip">
                       <template x-for="ph in phaseOrder" :key="ph">

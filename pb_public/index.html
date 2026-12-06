@@ -42,10 +42,14 @@
         </a>
       </template>
 
-      <!-- New project -->
-      <h2 class="section">New project</h2>
+      <!-- Office setup: rare desk tasks, quieter than the project list a crew
+           comes here for. The orange accent is kept for the form's submit. -->
+      <h2 class="section">Office setup</h2>
       <template x-if="!showNew">
-        <button class="go" @click="isAuthed ? showNew = true : lcAuth.requireAuth()">Create project</button>
+        <button class="card quiet" @click="isAuthed ? showNew = true : lcAuth.requireAuth()">
+          <div class="title">New project</div>
+          <div class="sub">Name the job, owner, engineer of record, and contractor</div>
+        </button>
       </template>
       <!-- Honest about WHY, rather than hiding the button: a signed-out PM
            should learn they need to sign in, not conclude the feature is gone. -->
@@ -69,16 +73,15 @@
         </div>
       </template>
 
-      <h2 class="section">Tools</h2>
-      <a class="card" href="/import.html">
+      <a class="card quiet" href="/import.html">
         <div class="title">CSV import — equipment</div>
         <div class="sub">Load an instrument index / equipment schedule into a project</div>
       </a>
-      <a class="card" href="/import_services.html">
+      <a class="card quiet" href="/import_services.html">
         <div class="title">CSV import — service connections</div>
         <div class="sub">Load a service list for a water main replacement (address, station, meter)</div>
       </a>
-      <a class="card" href="/labels.html">
+      <a class="card quiet" href="/labels.html">
         <div class="title">QR label sheet</div>
         <div class="sub">Print QR labels for a system's tags or the service meter boxes (Avery 5160)</div>
       </a>
