@@ -176,6 +176,17 @@ try {
     body = await openTag(`${BASE}/t/${encodeURIComponent(inst.tag_number)}`);
     seen(body, "INSTRUMENT CALIBRATION", `instrument tag ${inst.tag_number} renders its calibration section`);
   }
+
+  // ---- 6. the system page's LOTO banner keeps its honesty line (D29) ------
+  // The system page names locked tags in a banner; like every LOTO display it
+  // must carry the verify-physically line in every state.
+  console.log("==> 6. system page LOTO banner keeps its honesty line (ADR 0007, D29)");
+  if (!tag.system) bad(`subject tag ${tag.tag_number} has no system to open`);
+  else {
+    await page.goto(`${BASE}/system.html?id=${tag.system}`, { waitUntil: "networkidle" });
+    seen(await page.innerText("body"), "Verify physically before any work.",
+      "system page LOTO banner carries the verify line");
+  }
 } catch (e) {
   bad(`unexpected failure: ${e.message}`);
 } finally {

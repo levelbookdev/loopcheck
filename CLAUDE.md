@@ -143,7 +143,8 @@ of the hung lock is a **required file field on the apply event itself**
 attachment). Releasing a lock whose holder differs from the releaser's
 name requires `released_by_note`, also server-enforced. UI: tag-page
 banner (above everything else) + apply/release + history, `loto.html`
-project board (active locks by system, oldest first, visible lock age).
+project board (active locks by system, oldest first, visible lock age), and
+a system-page banner naming locked tags (never per-row markers, D29).
 Free tier permanently — **safety visibility is never paywalled**;
 hosted-tier gets only derivations on top (lock-age digests, cross-project
 boards).

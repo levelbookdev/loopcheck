@@ -541,6 +541,10 @@ re-imports are safe.
   marked "not yet synced", never silently missing. `loto.html` is the
   project board: active locks by system, oldest first, lock age visible
   (age ≥ 7 days flags amber — the forgotten-lock early warning).
+  `system.html` tops the page with a system-level banner in the same states
+  (locked tags named and linked, stale, unknown, "no locks recorded as of"),
+  and deliberately puts no lock marker on tag rows, so an unmarked row never
+  reads as clear (D29).
 - **Rotation & VFD (ADR 0008)** is a specialized capture UI on the ordinary
   ledger. `rotation_check.html` is a glove-sized page whose **live** guidance
   is the point: as the tech taps Hand and Auto direction, it derives and

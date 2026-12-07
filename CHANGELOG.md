@@ -10,6 +10,16 @@ All notable changes to LoopCheck are recorded here. Format follows
 Next milestone is **M2 — Shutdown Runbooks + Punch List** (→ v0.10.0). See
 [docs/ROADMAP.md](docs/ROADMAP.md) and the task queue in [docs/tasks/](docs/tasks/).
 
+### Added
+
+- **System page LOTO banner (task 126, D29).** The system page now opens
+  with a lock banner in the tag page's states: locked tags named and linked
+  (lock count, oldest lock age, holders), amber stale after 10 minutes or
+  unknown when the ledger can't be read, and "no locks recorded on this system
+  as of {time}" otherwise, always with "Verify physically before any work."
+  Tag rows deliberately carry no lock marker. The browser smoke checks the
+  system page's verify line (8 → 9 assertions).
+
 ### Fixed
 
 - **Instrument tag pages render again.** Since the auth lockdown

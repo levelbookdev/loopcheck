@@ -436,3 +436,22 @@ noting the coupling risk while 0018 was Proposed. Accepting both removes the
 risk: **there is no `skipped` kind** — one vocabulary, not two ways to say the
 same thing.
 **Cross-ref.** ADR 0018, ADR 0019; D20, D12; tasks `080`, `100`–`140`.
+
+## Session 2026-12-06 — field UI review
+
+### D29 — Locks show on the system page as a banner, never as row markers
+**Decision.** The system page carries a system-level LOTO banner at the top, in
+the tag page's states (locked out / status may be stale / status unknown / "no
+locks recorded on this system as of {time}"), always with the freshness time and
+"Verify physically before any work." The banner names each locked tag (linked to
+its tag page) with its lock count, the age of its oldest lock, and the holders.
+The tag rows themselves carry **no** lock marker.
+**Why.** A screenshot review found the system list showed punch state but not
+lock state: PMP-1002 had two active locks and its row read only "A 1". A
+per-row red marker would fix that and create the worse failure: every unmarked
+row would read as clear, which ADR 0007 names as the dangerous failure ("a stale
+no locks shown"). A banner is a statement about the ledger for the whole system,
+with its own freshness and verify line, so absence on a row claims nothing.
+**Rejected.** Per-row lock chips; a green or "clear" state for systems with no
+locks (there is no green state anywhere in the module).
+**Cross-ref.** ADR 0007; task `126`; `pb_public/system.html`.

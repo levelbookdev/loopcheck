@@ -42,7 +42,8 @@ remove a lock; your program does. The app just records what happened.
 **Nothing is ever edited or deleted.** Applies and releases are permanent
 records — who, when, why, photo. The project LOTO board shows every
 active lock in the plant, oldest first, so a lock hung three weeks ago on
-a forgotten valve is the first thing everyone sees.
+a forgotten valve is the first thing everyone sees. Each system page also
+opens with a lock banner naming any locked equipment in that system.
 
 ## What needs an account, and what doesn't
 

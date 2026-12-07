@@ -7,6 +7,13 @@
 <!--
   System page — the tags in one system, each with its open punch-item counts by
   severity (derived from the punch ledger). Tap a tag to open its scan page.
+
+  LOTO (ADR 0007): a system-level banner tops the page, in the same three
+  states as the tag page (locked out / stale or unknown / "no locks recorded
+  as of"), always with the freshness time and the verify-physically line.
+  Locks are named in the banner, NEVER marked on the tag rows: a red marker on
+  one row would make every unmarked row read as clear, which is the dangerous
+  failure this module designs against.
 -->
 <link rel="stylesheet" href="/app.css">
 <script defer src="/vendor/alpine.min.js"></script>
@@ -20,10 +27,59 @@
   </header>
 
   <template x-if="state === 'loading'"><p class="loading">Loading…</p></template>
-  <template x-if="state === 'error'"><div class="error" x-text="errorMsg"></div></template>
+  <template x-if="state === 'error'">
+    <div>
+      <div class="error" x-text="errorMsg"></div>
+      <div class="loto stale" style="margin-top:14px">
+        <div class="headline">LOTO status unknown</div>
+        <div class="verify">Could not reach the server. Verify physically before any work.</div>
+      </div>
+    </div>
+  </template>
 
   <template x-if="state === 'ready'">
     <main>
+      <!-- ===== LOTO banner (ADR 0007): highest-consequence first ===== -->
+      <template x-if="lotoLoaded && !lotoSyncedAt">
+        <div class="loto stale">
+          <div class="headline">LOTO status unknown</div>
+          <div class="verify">Could not reach the server. Verify physically before any work.
+            <button class="link" style="color:#fff" @click="syncLoto()">Try again</button>
+          </div>
+        </div>
+      </template>
+      <template x-if="lotoSyncedAt && lotoIsStale">
+        <div class="loto stale">
+          <div class="headline">Status may be stale</div>
+          <div class="verify">Last synced <span x-text="fmtSync()"></span>. Verify physically before any work.
+            <button class="link" style="color:#fff" @click="syncLoto()">Refresh</button>
+          </div>
+        </div>
+      </template>
+      <template x-if="lotoSyncedAt && lockedTags.length">
+        <div class="loto lockout">
+          <div class="headline" x-text="'Locked out — ' + lockedTags.length + ' tag' + (lockedTags.length === 1 ? '' : 's') +
+                ', ' + activeLockCount + ' active lock' + (activeLockCount === 1 ? '' : 's')"></div>
+          <template x-for="g in lockedTags" :key="g.tag.id">
+            <a class="loto-lock" style="display:block; color:#fff; text-decoration:none"
+               :href="'/t/' + encodeURIComponent(g.tag.tag_number)">
+              <div class="who">
+                <span class="mono" x-text="g.tag.tag_number"></span><span x-show="g.tag.description" x-text="' · ' + g.tag.description"></span>
+              </div>
+              <div class="line" x-text="g.locks.length + ' lock' + (g.locks.length === 1 ? '' : 's') + ' · oldest ' + ageLabel(g.locks[0]) +
+                   ' · ' + g.locks.map(l => l.lock_holder_name).join(', ')"></div>
+            </a>
+          </template>
+          <div class="verify">As of <span x-text="fmtSync()"></span>. Verify physically before any work.</div>
+        </div>
+      </template>
+      <template x-if="lotoSyncedAt && !lotoIsStale && !lockedTags.length">
+        <div class="loto none">
+          <div class="headline">No locks recorded on this system as of <span x-text="fmtSync()"></span>.</div>
+          <div class="verify">The app records; it does not authorize. Verify physically before any work.</div>
+        </div>
+      </template>
+
       <a class="crumb" :href="'/project.html?id=' + system.project"
          x-text="'← ' + (project?.name || 'Project')"></a>
       <h1>
@@ -89,8 +145,75 @@ function systemPage() {
     tags: [],
     punchByTag: {},        // tagId -> {A,B,C,total}
     totals: { A: 0, B: 0, C: 0 },
+    // LOTO (ADR 0007). Read separately from the page load: a LOTO fetch
+    // failure must show "unknown", never take the page down and never read
+    // as "no locks".
+    lotoEvents: [], lotoSyncedAt: 0, lotoLoaded: false,
+    now: Date.now(),       // ticks every 30 s so a page left open goes amber
 
     tagCounts(tid) { return this.punchByTag[tid] || { A: 0, B: 0, C: 0, total: 0 }; },
+
+    // A lock is active while its apply event has no release pointing at it
+    // (applies_to) — derived, never stored. Same rule as tag.html and
+    // loto.html. Grouped per tag, oldest lock first: the forgotten lock is
+    // the story.
+    get lockedTags() {
+      const released = new Set(this.lotoEvents
+        .filter(e => e.action === 'release' && e.applies_to).map(e => e.applies_to));
+      const byTag = {};
+      for (const e of this.lotoEvents) {
+        if (e.action !== 'apply' || released.has(e.id)) continue;
+        (byTag[e.tag] ||= []).push(e);
+      }
+      const when = l => new Date(String(l.performed_at || l.created).replace(' ', 'T')).getTime();
+      return this.tags.filter(t => byTag[t.id])
+        .map(t => ({ tag: t, locks: byTag[t.id].sort((a, b) => when(a) - when(b)) }))
+        .sort((a, b) => when(a.locks[0]) - when(b.locks[0]));
+    },
+    get activeLockCount() {
+      return this.lockedTags.reduce((n, g) => n + g.locks.length, 0);
+    },
+    get lotoIsStale() {
+      return !this.lotoSyncedAt || (this.now - this.lotoSyncedAt) > 10 * 60 * 1000;
+    },
+    ageLabel(l) {
+      const applied = new Date(String(l.performed_at || l.created).replace(' ', 'T'));
+      const d = Math.floor((this.now - applied.getTime()) / 86400000);
+      return d <= 0 ? 'today' : d === 1 ? '1 day' : d + ' days';
+    },
+    fmtSync() {
+      return new Date(this.lotoSyncedAt).toLocaleString(undefined,
+        { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+    },
+
+    // The project's FULL ledger, paged, then kept to this system's tags.
+    // loto_events denormalizes `project` so this filters flat (as loto.html
+    // does); a truncated read could hide a lock, so every page is read.
+    // On failure the old events stay but lotoSyncedAt does not advance, so
+    // the banner goes amber rather than presenting old data as current.
+    async syncLoto() {
+      try {
+        const f = encodeURIComponent(`project='${this.system.project}'`);
+        let page = 1, items = [];
+        while (true) {
+          const res = await fetch(
+            `${PB}/api/collections/loto_events/records?filter=(${f})&sort=-created&perPage=500&page=${page}` +
+            `&fields=id,tag,action,applies_to,lock_holder_name,performed_at,created`);
+          if (!res.ok) throw new Error('loto fetch ' + res.status);
+          const data = await res.json();
+          items = items.concat(data.items);
+          if (page >= data.totalPages || page >= 40) break;
+          page++;
+        }
+        const mine = new Set(this.tags.map(t => t.id));
+        this.lotoEvents = items.filter(e => mine.has(e.tag));
+        this.lotoSyncedAt = Date.now();
+      } catch (_) {
+        // Keep what we had; staleness is shown, never hidden.
+      } finally {
+        this.lotoLoaded = true;
+      }
+    },
     fmtDate(pbDate) {
       // planned_startup is date-only at UTC midnight — format in UTC too,
       // or western timezones show the day before.
@@ -145,6 +268,12 @@ function systemPage() {
           }
         }
 
+        await this.syncLoto();
+        if (!this._ticking) {
+          this._ticking = true;
+          setInterval(() => { this.now = Date.now(); }, 30000);
+          setInterval(() => this.syncLoto(), 4 * 60 * 1000);
+        }
         this.state = 'ready';
       } catch (err) {
         this.state = 'error';
