@@ -68,7 +68,7 @@
 
   ol.questions { padding-left: 20px; margin: 8px 0; }
   ol.questions li { margin: 10px 0; }
-  ol.questions strong { display: block; }
+  ol.questions > li > strong { display: block; }   /* the question only, not the severity letters */
 
   /* Severity legend — the fixed color language, shown once. */
   ul.sev { list-style: none; padding: 0; margin: 10px 0; }
@@ -264,7 +264,7 @@
     preserves every expected, as-found, and as-left value together. The test
     standard is traceable too: its model, serial number, certificate due date,
     and certificate attachment travel with the record. If that certificate was
-    expired when the work was performed, capture is never blocked â€” the record
+    expired when the work was performed, capture is never blocked — the record
     is saved and permanently flagged red. Instrument tags show a due badge
     derived from the latest calibration and interval, and the project view puts
     overdue instruments first. Phone capture queues offline. All field capture,
@@ -315,8 +315,7 @@
     the LOTO status board, instrument calibration records, the warranty &amp;
     closeout tracker, the service cutover tracker for main replacements, and a
     signed turnover package — build a frozen, sealed record of a system's
-    checkout, collect signatures against it, and print it free (the two
-    collections are still settling under a proposed contract decision). Next:
+    checkout, collect signatures against it, and print it free. Next:
     the compiled, bookmarked turnover <em>binder</em> as the paid deliverable,
     then shutdown runbooks. The sequence — and
     where the free/paid line sits — is in the

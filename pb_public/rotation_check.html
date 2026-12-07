@@ -274,7 +274,7 @@ function rotationCheck() {
     dir: { hand: '', auto: '' },   // 'forward' | 'reverse' | ''
     ans: {},                        // paramItemId -> entered value string
     performedBy: localStorage.getItem('lc_name') || '',
-    performedAt: new Date().toISOString().slice(0, 10),
+    performedAt: new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10),  // local date, not UTC: toISOString() alone gives tomorrow after 4 PM Pacific
     notes: '', photo: null,
     busy: false, submitError: '', partialErrors: [],
     finalResult: '', checkId: '', doneDiag: {},

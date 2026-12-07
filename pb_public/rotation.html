@@ -28,14 +28,17 @@
     color: var(--steel); font-size: 14px; }
   .totals strong { color: var(--ink); font-size: 18px; }
   .totals .hw strong { color: var(--sev-a); }
-  .totals .sw strong { color: var(--sev-b); }
+  .totals .sw strong { color: #8a5a00; }   /* darker than --sev-b: 4.5:1 on white */
 
   .filters { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; margin: 12px 0 4px; }
   .filters .tog { display: flex; align-items: center; gap: 8px; min-height: 44px;
     font-size: 14px; font-weight: 700; cursor: pointer; }
   .filters .tog input { width: 20px; height: 20px; }
 
-  table.board { width: 100%; border-collapse: collapse; margin-top: 12px; }
+  /* The board is wider than a phone: scroll it inside this box so the page
+     itself never scrolls sideways. Print shows it whole. */
+  .board-wrap { overflow-x: auto; margin-top: 12px; }
+  table.board { width: 100%; border-collapse: collapse; }
   .board th { text-align: left; font-size: 11px; letter-spacing: .08em;
     text-transform: uppercase; color: var(--steel); padding: 6px 8px;
     border-bottom: 2px solid var(--ink); }
@@ -44,6 +47,8 @@
     color: var(--ink); text-transform: none; border-bottom: 2px solid var(--line); }
   .board .tagn { font-family: ui-monospace, Consolas, monospace; font-weight: 700; white-space: nowrap; }
   .board .tagn a { text-decoration: none; }
+  .board a.act { display: inline-block; min-height: 44px; line-height: 44px;
+    padding: 0 8px; font-weight: 700; white-space: nowrap; }
   .board .vfd { font-family: ui-monospace, Consolas, monospace; font-size: 11px;
     font-weight: 800; color: var(--safety); }
 
@@ -70,6 +75,7 @@
     body { max-width: none; padding: 0; }
     .noprint { display: none !important; }
     .board td, .board th { padding: 4px 6px; font-size: 11px; }
+    .board-wrap { overflow: visible; }
   }
 </style>
 </head>
@@ -95,17 +101,15 @@
       <div class="totals">
         <span><strong x-text="tags.length"></strong> rotating tags</span>
         <span><strong x-text="counts.pass"></strong> correct</span>
-        <span class="hw"><strong x-text="counts.hardware"></strong> hardware fault</span>
-        <span class="sw"><strong x-text="counts.software"></strong> software conflict</span>
-        <span><strong x-text="counts.incomplete"></strong> incomplete</span>
+        <span class="hw" x-show="counts.hardware"><strong x-text="counts.hardware"></strong> hardware fault</span>
+        <span class="sw" x-show="counts.software"><strong x-text="counts.software"></strong> software conflict</span>
+        <span x-show="counts.incomplete"><strong x-text="counts.incomplete"></strong> incomplete</span>
         <span><strong x-text="counts.untested"></strong> not tested</span>
       </div>
 
       <div class="filters noprint">
         <label class="tog"><input type="checkbox" x-model="fFaultOnly"> Faults &amp; conflicts only</label>
         <label class="tog"><input type="checkbox" x-model="fUntested"> Not-yet-tested only</label>
-        <button class="go secondary" style="margin-top:0; min-height:44px" onclick="window.print()">Print board</button>
-        <button class="go secondary" style="margin-top:0; min-height:44px" @click="exportCsv()">Export CSV</button>
       </div>
 
       <template x-if="!tags.length">
@@ -115,21 +119,20 @@
 
       <template x-if="tags.length">
         <div>
+          <div class="board-wrap">
           <table class="board">
             <thead>
               <tr>
                 <th>Tag</th>
+                <th class="noprint"></th>
                 <th>Description</th>
                 <th>Status</th>
                 <th>Hand / Auto</th>
                 <th>VFD parameters</th>
                 <th>Tested</th>
-                <th class="noprint"></th>
               </tr>
             </thead>
-            <tbody>
-              <template x-for="grp in groups" :key="grp.systemId">
-                <template x-if="grp.tags.length">
+            <template x-for="grp in groups.filter(g => g.tags.length)" :key="grp.systemId">
                   <tbody>
                     <tr class="sys"><th colspan="7" x-text="grp.label"></th></tr>
                     <template x-for="t in grp.tags" :key="t.id">
@@ -138,22 +141,21 @@
                           <a :href="'/t/' + encodeURIComponent(t.tag_number)" x-text="t.tag_number"></a>
                           <span x-show="t.has_vfd" class="vfd"> VFD</span>
                         </td>
+                        <td class="noprint">
+                          <a class="act" :href="'/rotation_check.html?tag=' + t.id"
+                             x-text="latestCheck(t.id) ? 're-test' : 'log'"></a>
+                        </td>
                         <td x-text="t.description || ''"></td>
                         <td><span class="st" :class="read(t.id).cls" x-text="read(t.id).chip"></span></td>
                         <td class="dirpair" x-text="dirText(t.id)"></td>
                         <td class="params" x-text="paramText(t.id)"></td>
                         <td x-text="testedText(t.id)"></td>
-                        <td class="noprint">
-                          <a :href="'/rotation_check.html?tag=' + t.id"
-                             x-text="latestCheck(t.id) ? 're-test' : 'log'"></a>
-                        </td>
                       </tr>
                     </template>
                   </tbody>
-                </template>
-              </template>
-            </tbody>
+            </template>
           </table>
+          </div>
 
           <div class="legend">
             <span><span class="st pass">CORRECT</span> Hand + Auto forward</span>
@@ -161,6 +163,12 @@
             <span><span class="st sw">SOFTWARE</span> mismatch — fix VFD param, do NOT swap leads</span>
             <span><span class="st inc">INCOMPLETE</span> one mode recorded</span>
             <span><span class="st none">NOT TESTED</span></span>
+          </div>
+
+          <!-- Office actions sit after the board so a phone opens on equipment. -->
+          <div class="filters noprint">
+            <button class="go secondary" style="margin-top:0; min-height:44px; width:auto; padding:0 18px" onclick="window.print()">Print board</button>
+            <button class="go secondary" style="margin-top:0; min-height:44px; width:auto; padding:0 18px" @click="exportCsv()">Export CSV</button>
           </div>
         </div>
       </template>

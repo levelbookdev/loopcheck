@@ -8,12 +8,12 @@
   <a class="crumb" :href="'/project.html?id='+project.id">← <span x-text="project.name"></span></a>
   <h1>Instrument calibration</h1><p class="meta">Next due is derived from the latest calibration date + interval. Overdue instruments sort first.</p>
   <p class="meta"><a href="/standards.html">Manage test standards →</a></p>
-  <div class="counts"><span class="count cal-overdue" x-text="'OVERDUE '+rows.filter(r=>r.state==='overdue').length"></span><span class="count cal-due" x-text="'DUE ≤30d '+rows.filter(r=>r.state==='due').length"></span><span class="count cal-never" x-text="'NEVER '+rows.filter(r=>r.state==='never').length"></span></div>
+  <div class="counts"><span class="count cal-overdue" x-show="rows.some(r=>r.state==='overdue')" x-text="'OVERDUE '+rows.filter(r=>r.state==='overdue').length"></span><span class="count cal-due" x-show="rows.some(r=>r.state==='due')" x-text="'DUE ≤30d '+rows.filter(r=>r.state==='due').length"></span><span class="count cal-never" x-show="rows.some(r=>r.state==='never')" x-text="'NEVER '+rows.filter(r=>r.state==='never').length"></span></div>
   <h2 class="section">Instruments by next due</h2>
   <p class="empty" x-show="!rows.length">No instrument tags in this project.</p>
   <template x-for="r in rows" :key="r.tag.id"><a class="card" :href="'/t/'+encodeURIComponent(r.tag.tag_number)">
     <div style="display:flex;justify-content:space-between;gap:10px;align-items:start"><div><div class="title mono" x-text="r.tag.tag_number"></div><div class="sub" x-text="r.tag.description"></div></div><span class="chip" :class="'cal-'+r.state" x-text="r.label"></span></div>
-    <div class="sub"><span x-text="r.tag.expand?.system?.number||'No system'"></span><span x-show="r.cal"> · last <span x-text="dateOnly(r.cal.performed_at)"></span> · next <strong x-text="dateOnly(r.nextDue)"></strong></span></div>
+    <div class="sub"><span x-text="r.tag.expand?.system?.number||'No system'"></span><template x-if="r.cal"><span> · last <span x-text="dateOnly(r.cal.performed_at)"></span> · next <strong x-text="dateOnly(r.nextDue)"></strong></span></template></div>
     <div class="cal-expired" x-show="r.cal?.standard_expired_at_use" style="margin-top:8px">EXPIRED STANDARD USED</div>
   </a></template>
 </main></template></div>

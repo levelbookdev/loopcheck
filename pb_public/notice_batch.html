@@ -186,7 +186,7 @@ function noticeBatch() {
     rows: {},              // serviceId -> { sel, file, note, status, errMsg }
     staFrom: '', staTo: '',
     performedBy: localStorage.getItem('lc_name') || '',
-    performedAt: new Date().toISOString().slice(0, 10),
+    performedAt: new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10),  // local date, not UTC: toISOString() alone gives tomorrow after 4 PM Pacific
     busy: false, progress: 0, doneFlash: '',
 
     row(id) {
@@ -275,8 +275,10 @@ function noticeBatch() {
           `checks/records?filter=(${cf})&fields=service,performed_at,created`);
         const n = {};
         for (const c of checks) {
+          // performed_at is a calendar date at UTC midnight: format in UTC or
+          // a timezone west of UTC shows the day before.
           n[c.service] = new Date(c.performed_at || c.created).toLocaleDateString(undefined,
-            { month: 'short', day: 'numeric' });
+            { month: 'short', day: 'numeric', timeZone: 'UTC' });
         }
         this.noticed = n;
       } catch (err) {
@@ -349,7 +351,7 @@ function noticeBatch() {
 
           r.status = 'done'; r.sel = false; ok++;
           this.noticed[s.id] = new Date(this.performedAt).toLocaleDateString(undefined,
-            { month: 'short', day: 'numeric' });
+            { month: 'short', day: 'numeric', timeZone: 'UTC' });
         } catch (err) {
           // Kept, not lost: photo and note stay in the row for Retry.
           r.status = 'error'; r.errMsg = err.message;

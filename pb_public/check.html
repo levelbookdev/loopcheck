@@ -337,7 +337,7 @@ function checkPage() {
     newEquip: { description: '', serial_number: '', cal_due: '' },
     performedBy: localStorage.getItem('lc_name') || '',
     witnessedBy: '',
-    performedAt: new Date().toISOString().slice(0, 10),
+    performedAt: new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10),  // local date, not UTC: toISOString() alone gives tomorrow after 4 PM Pacific
     notes: '',
     busy: false, submitError: '', partialErrors: [],
     finalResult: '', checkId: '', failedItems: [],
@@ -360,7 +360,14 @@ function checkPage() {
     phaseLabel(p) { return PHASE_LABELS[p] || p; },
     fmtDate(d) { return new Date(d).toLocaleDateString(undefined,
       { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }); },
-    calOverdue(e) { return e.cal_due && new Date(e.cal_due) < new Date(); },
+    // Overdue the day AFTER the due date, compared as local calendar dates
+    // (cal_due is stored at UTC midnight; comparing instants made it read
+    // overdue from 4 PM Pacific the day before). Same rule as calibration.html.
+    calOverdue(e) {
+      if (!e.cal_due) return false;
+      const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+      return String(e.cal_due).slice(0, 10) < today;
+    },
 
     async load() {
       if (!this.tagId && !this.serviceId) {

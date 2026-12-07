@@ -22,6 +22,32 @@ Next milestone is **M2 — Shutdown Runbooks + Punch List** (→ v0.10.0). See
 
 ### Fixed
 
+- **Capture forms stamp today's date, not tomorrow's (task 127).** The
+  check, calibration, rotation-check and notice-batch forms took their default
+  date from `toISOString()`, which is UTC, so anything logged after 4 PM
+  Pacific (5 PM in summer) defaulted to the next day on a record that can
+  never be edited. They now default to the phone's local date. The browser
+  smoke gained a seventh check that pins the clock to 5:30 PM Pacific on the
+  calibration and rotation-check forms (9 → 11 assertions); it fails on the
+  old code. Two neighbours had the same root cause: the notice batch showed a
+  logged notice one day early west of UTC (now formatted in UTC, like the
+  rotation board), and the check form marked test equipment overdue from 4 PM
+  the day before its due date (now compared as calendar dates, overdue the
+  day after, like the calibration pages).
+- **Rotation board columns line up (task 127).** Each system's rows sat in a
+  `<tbody>` nested inside another `<tbody>`, which browsers re-parent, so
+  every cell collapsed under TAG on desktop and the page ran 866 px wide on a
+  phone. Each system is now its own `<tbody>`, the board scrolls inside its
+  own box on a phone, the log / re-test link sits right after the tag as a
+  44 px target, Print and Export CSV sit below the board, zero fault counts
+  are hidden, and the software-conflict count uses the darker amber its chip
+  already used (4.5:1 on white).
+- **Calibrations list stops throwing errors (task 127).** Never-calibrated
+  instruments evaluated `r.cal.performed_at` behind an `x-show`, which still
+  runs its children; it is now an `x-if`. Zero counts in the summary are hidden.
+- **Landing page (task 127).** Fixed a garbled dash ("â€”") present since the
+  initial import, the severity legend breaking each line in two, and an
+  internal note about the contract decision.
 - **Instrument tag pages render again.** Since the auth lockdown
   (`c2279b4`, ADR 0011), the calibration load used a filter variable scoped to
   the signed-in warranty block, so every instrument tag (FIT/LIT/PIT) failed

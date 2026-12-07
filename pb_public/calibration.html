@@ -103,7 +103,7 @@ function calibrationPage() {
     tagId: new URLSearchParams(location.search).get('tag') || '',
     state: 'loading', error: '', tag: null, standards: [], points: [], report: null,
     form: { standard:'', technician:localStorage.getItem('lc_name') || '', company:'',
-            performed_at:new Date().toISOString().slice(0,10), interval_months:12, notes:'' },
+            performed_at:new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10) /* local date, not UTC */, interval_months:12, notes:'' },
     busy:false, flash:'', submitError:'', outbox:[],
 
     async load() {

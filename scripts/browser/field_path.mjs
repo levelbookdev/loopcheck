@@ -187,6 +187,24 @@ try {
     seen(await page.innerText("body"), "Verify physically before any work.",
       "system page LOTO banner carries the verify line");
   }
+
+  // ---- 7. capture forms default to the LOCAL date, not UTC ----------------
+  // At 5:30 PM Pacific it is already tomorrow in UTC. The forms took their
+  // default from toISOString() and stamped tomorrow's date on an append-only
+  // record. A phone clock pinned to that hour catches it.
+  console.log("==> 7. capture forms default to the local date late in the day");
+  const pump = tagList.items.find((t) => /pump/.test(t.tag_type || ""));
+  for (const [name, subject] of [["calibration", inst], ["rotation_check", pump]]) {
+    if (!subject) { bad(`seed has no tag to open ${name}.html`); continue; }
+    const ctx = await browser.newContext({ timezoneId: "America/Los_Angeles" });
+    const late = await ctx.newPage();
+    await late.clock.setFixedTime(new Date("2026-12-07T01:30:00Z")); // 5:30 PM Dec 6 Pacific
+    await late.goto(`${BASE}/${name}.html?tag=${subject.id}`, { waitUntil: "networkidle" });
+    const d = await late.$eval('input[type=date]', (e) => e.value).catch(() => "(no date field)");
+    if (d === "2026-12-06") ok(`${name} date at 5:30 PM Pacific defaults to that day`);
+    else bad(`${name} date at 5:30 PM Pacific defaulted to ${d}, expected 2026-12-06`);
+    await ctx.close();
+  }
 } catch (e) {
   bad(`unexpected failure: ${e.message}`);
 } finally {
