@@ -18,6 +18,31 @@
 
 set -eu
 
+# Staff-name guard (dotfiles hosts/lemur/bin/staff-name-guard): refuses real staff names.
+# Pasted near the top of a repo's own pre-commit, commit-msg and pre-push hooks. POSIX sh.
+_sng="$HOME/.local/bin/staff-name-guard"
+if [ -x "$_sng" ]; then
+    case "$(basename "$0")" in
+        commit-msg)
+            "$_sng" --message "$1" || exit 1 ;;
+        pre-push)
+            _sng_in=$(cat)
+            printf '%s\n' "$_sng_in" | "$_sng" --push || exit 1
+            if [ -n "$_sng_in" ]; then
+                exec 0<<_SNG_EOF
+$_sng_in
+_SNG_EOF
+            else
+                exec 0</dev/null
+            fi ;;
+        *)
+            "$_sng" || exit 1 ;;
+    esac
+elif [ -e "$HOME/.config/lemur-secrets/staff-names.txt" ] || [ "$(hostname -s 2>/dev/null)" = lemur ]; then
+    echo "$(basename "$0"): staff-name-guard is missing; run hosts/lemur/install.sh in dotfiles" >&2
+    exit 1
+fi
+
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
 # Escape hatch -- a doc-only change or a hotfix that can't wait.
