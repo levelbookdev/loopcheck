@@ -119,8 +119,7 @@
     systemSel.innerHTML = '';
     if (!pid) return;
     const f = encodeURIComponent(`project='${pid}'`);
-    const res = await fetch(`${PB}/api/collections/systems/records?filter=(${f})&sort=startup_sequence,number&perPage=500`);
-    const systems = (await res.json()).items;
+    const systems = await fetchAll(`${PB}/api/collections/systems/records?filter=(${f})&sort=startup_sequence,number,@rowid`);
     systemSel.innerHTML =
       '<option value="__all">All tags in project</option>' +
       // Service meter-box labels (ADR 0006) — optional per deployment: a QR
@@ -128,6 +127,19 @@
       // primary navigation for services is the cutover board list.
       '<option value="__services">Service connections (meter box labels)</option>' +
       systems.map(s => `<option value="${s.id}">System ${escapeHtml(s.number)}${s.name ? ' — ' + escapeHtml(s.name) : ''}</option>`).join('');
+  }
+
+  // PocketBase returns at most 1000 records a request, and this page ends up in
+  // a file or on paper: read every page, or fail.
+  async function fetchAll(url, opts) {
+    const out = new Map();
+    for (let page = 1; ; page++) {
+      const res = await fetch(`${url}&perPage=500&page=${page}`, opts);
+      if (!res.ok) throw new Error('API error ' + res.status);
+      const data = await res.json();
+      for (const r of data.items) out.set(r.id ?? r, r);
+      if (page >= data.totalPages) return [...out.values()];
+    }
   }
 
   async function generate() {
@@ -143,9 +155,8 @@
     // fetched here; CLAUDE.md PII rule).
     if (sid === '__services') {
       const sf = encodeURIComponent(`project='${pid}'`);
-      const res = await fetch(
-        `${PB}/api/collections/services/records?filter=(${sf})&fields=id,address,station&sort=address&perPage=500`);
-      const services = (await res.json()).items;
+      const services = await fetchAll(
+        `${PB}/api/collections/services/records?filter=(${sf})&fields=id,address,station&sort=address,@rowid`);
 
       sheet.innerHTML = '';
       if (!services.length) { hint.textContent = 'No services found in that project.'; return; }
@@ -170,9 +181,8 @@
     // Build the tag filter: one system, or every tag in the project.
     let filter = `project='${pid}'`;
     if (sid && sid !== '__all') filter += ` && system='${sid}'`;
-    const res = await fetch(
-      `${PB}/api/collections/tags/records?filter=(${encodeURIComponent(filter)})&sort=tag_number&perPage=1000`);
-    const tags = (await res.json()).items;
+    const tags = await fetchAll(
+      `${PB}/api/collections/tags/records?filter=(${encodeURIComponent(filter)})&sort=tag_number,@rowid`);
 
     sheet.innerHTML = '';
     if (!tags.length) { hint.textContent = 'No tags found for that selection.'; return; }

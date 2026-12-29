@@ -12,6 +12,7 @@
 // Alpine.$data(root) and call the component's own method instead of typing into
 // fields and dispatching events.
 
+import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 
 const BASE = process.env.LC_BASE;
@@ -204,6 +205,138 @@ try {
     if (d === "2026-12-06") ok(`${name} date at 5:30 PM Pacific defaults to that day`);
     else bad(`${name} date at 5:30 PM Pacific defaulted to ${d}, expected 2026-12-06`);
     await ctx.close();
+  }
+
+  // ---- 8. CSV exports never hand a spreadsheet a formula -------------------
+  // Punch items and checks can be written with no account, and all three
+  // exports are opened in Excel. Made-up values go straight into each page's
+  // state, then the real download is read back.
+  console.log("==> 8. CSV exports neutralize formula cells");
+  const risky = ["=1+1", "+1+1", "-1+1", "@SUM(A1)", "\tx", "\rx"];
+  const probes = [...risky, "-12.5", "plain\r=1+1"];
+  const csvFrom = async (url, component, method, fill) => {
+    await page.goto(url, { waitUntil: "networkidle" });
+    await page.waitForFunction((c) =>
+      window.Alpine?.$data(document.querySelector(`[x-data="${c}"]`))?.state === "ready",
+      component, { timeout: 20000 });
+    const [dl] = await Promise.all([
+      page.waitForEvent("download"),
+      page.evaluate(([c, m, f, values]) => {
+        const d = window.Alpine.$data(document.querySelector(`[x-data="${c}"]`));
+        new Function("d", "values", f)(d, values);
+        return d[m]();
+      }, [component, method, fill, probes]),
+    ]);
+    return readFileSync(await dl.path(), "utf8");
+  };
+  const exports = [
+    ["punch list", `${BASE}/punchlist.html?project=${tag.project}`, "punchList()", "exportCsv",
+      `d.items = values.map((v, i) => ({ id: "x" + i, severity: "A", status: "open", description: v, expand: {} }));`],
+    ["check ledger", TAG_URL, "tagPage()", "exportLedger",
+      `d.checks = values.map((v, i) => ({ id: "x" + i, phase: "p", performed_by: v }));`],
+    ["rotation", `${BASE}/rotation.html?project=${tag.project}`, "rotationBoard()", "exportCsv",
+      `const t = d.tags[0]; d.tags = values.map((v, i) => ({ ...t, id: "x" + i, tag_number: "X-" + i, description: v }));`],
+  ];
+  for (const [name, url, component, method, fill] of exports) {
+    const csv = await csvFrom(url, component, method, fill);
+    // A risky value is safe only if the apostrophe sits right in front of it.
+    const open = risky.filter((v) => !csv.includes("'" + v));
+    if (!open.length) ok(`${name} CSV neutralizes formula cells`);
+    else bad(`${name} CSV leaves formulas live: ${JSON.stringify(open)}`);
+    if (csv.includes("-12.5") && !csv.includes("'-12.5")) ok(`${name} CSV keeps -12.5 a number`);
+    else bad(`${name} CSV altered a plain negative number`);
+    if (csv.includes(`"plain\r=1+1"`)) ok(`${name} CSV quotes a carriage return`);
+    else bad(`${name} CSV leaves a carriage return unquoted`);
+  }
+
+  // ---- 9. punch list: age, missing owner, and more than 1000 items ---------
+  // The bulk sections write ~2000 records, so only into the throwaway database.
+  if (process.env.LC_THROWAWAY) {
+  console.log("==> 9. punch list shows age and owner, and every item past 1000");
+  const post = async (i) => {
+    const r = await fetch(`${BASE}/api/collections/punch_items/records`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ project: tag.project, system: tag.system, tag: tag.id,
+        severity: "C", status: "open", description: `made-up bulk item ${i}`, created_by: "Browser Smoke" }),
+    });
+    if (!r.ok) throw new Error(`bulk punch create -> HTTP ${r.status} ${await r.text()}`);
+  };
+  for (let i = 0; i < 1005; i++) await post(i);
+  const scopeQ = encodeURIComponent(`project='${tag.project}' && status='open'`);
+  const want = (await api(`/api/collections/punch_items/records?perPage=1&filter=${scopeQ}`)).totalItems;
+  await page.goto(`${BASE}/punchlist.html?project=${tag.project}`, { waitUntil: "networkidle" });
+  await page.waitForSelector(".punch", { timeout: 30000 });
+  const shown = await page.locator(".punch").count();
+  if (want > 1000 && shown === want) ok(`all ${want} open items shown`);
+  else bad(`${shown} of ${want} open items shown`);
+  const row = await page.locator(".punch", { hasText: "made-up bulk item 1004" }).innerText();
+  seen(row, "No owner", "unassigned item says No owner");
+  seen(row, "0 days old", "open item shows its age");
+
+  // ---- 10. the check ledger export holds every check and item -------------
+  console.log("==> 10. check ledger export past 1000 items");
+  const create = async (coll, body) => {
+    const r = await fetch(`${BASE}/api/collections/${coll}/records`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+    });
+    if (!r.ok) throw new Error(`${coll} create -> HTTP ${r.status} ${await r.text()}`);
+    return r.json();
+  };
+  const quiet = tagList.items.find((t) => t.id !== tag.id && templated.has(t.tag_type));
+  const quietTpl = tplList.items.find((t) => t.tag_type === quiet.tag_type);
+  for (let c = 0; c < 205; c++) {
+    const chk = await create("checks", { tag: quiet.id, template: quietTpl.id, phase: quietTpl.phase,
+      result: "pass", performed_by: "Browser Smoke", performed_at: "2026-12-01 00:00:00" });
+    for (let i = 0; i < 5; i++)
+      await create("check_items", { check: chk.id, prompt: `bulk line ${c}.${i}`, result: "pass" });
+  }
+  await openTag(`${BASE}/t/${encodeURIComponent(quiet.tag_number)}`);
+  const [ledger] = await Promise.all([
+    page.waitForEvent("download", { timeout: 60000 }),
+    page.evaluate(() => window.Alpine.$data(document.querySelector('[x-data="tagPage()"]')).exportLedger()),
+  ]);
+  const lines = (readFileSync(await ledger.path(), "utf8").match(/"bulk line /g) || []).length;
+  if (lines === 1025) ok("ledger CSV holds all 1025 check items");
+  else bad(`ledger CSV holds ${lines} of 1025 check items`);
+  }
+
+  // ---- 11. the printed pages still load ------------------------------------
+  console.log("==> 11. printed pages load");
+  const oneCheck = (await api("/api/collections/checks/records?perPage=1")).items[0];
+  const pageState = async () => {
+    await page.waitForFunction(() => {
+      const el = document.querySelector("div[x-data]");
+      const d = el && window.Alpine?.$data(el);
+      return d?.state === "ready" || d?.state === "error";
+    }, null, { timeout: 20000 }).catch(() => {});
+    return page.evaluate(() => window.Alpine?.$data(document.querySelector("div[x-data]"))?.state);
+  };
+  for (const [name, path] of [["turnover", `turnover.html?project=${tag.project}`], ["check record", `check_view.html?id=${oneCheck.id}`]]) {
+    await page.goto(`${BASE}/${path}`, { waitUntil: "networkidle" });
+    const state = await pageState();
+    if (state === "ready") ok(`${name} page loads`);
+    else bad(`${name} page state '${state}'`);
+  }
+  await page.goto(`${BASE}/labels.html`, { waitUntil: "networkidle" });
+  await page.selectOption("#project", tag.project);
+  await page.waitForSelector(`#system option[value="${tag.system}"]`, { state: "attached" });
+  await page.evaluate(() => generate());
+  if (await page.locator("#sheet .label").count()) ok("labels sheet generates");
+  else bad("labels sheet is empty");
+  if (process.env.LC_THROWAWAY) {
+    const auth = await (await fetch(`${BASE}/api/collections/users/auth-with-password`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ identity: "browser-demo@example.com", password: "browserdemo-123456" }),
+    })).json();
+    await page.evaluate((a) => { localStorage.setItem("lc_token", a.token);
+      localStorage.setItem("lc_user", JSON.stringify(a.record)); }, auth);
+    // Both are office pages: a guest is sent to sign in.
+    for (const [name, path] of [["closeout package", "closeout-package"], ["readiness", "readiness"]]) {
+      await page.goto(`${BASE}/${path}.html?project=${tag.project}`, { waitUntil: "networkidle" });
+      const state = await pageState();
+      if (state === "ready") ok(`${name} page loads`);
+      else bad(`${name} page state '${state}'`);
+    }
   }
 } catch (e) {
   bad(`unexpected failure: ${e.message}`);

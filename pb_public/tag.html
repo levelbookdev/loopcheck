@@ -725,6 +725,19 @@
 </div>
 
 <script>
+// PocketBase returns at most 1000 records a request, and this page ends up in
+// a file or on paper: read every page, or fail.
+async function fetchAll(url, opts) {
+  const out = new Map();
+  for (let page = 1; ; page++) {
+    const res = await fetch(`${url}&perPage=500&page=${page}`, opts);
+    if (!res.ok) throw new Error('API error ' + res.status);
+    const data = await res.json();
+    for (const r of data.items) out.set(r.id ?? r, r);
+    if (page >= data.totalPages) return [...out.values()];
+  }
+}
+
 function tagPage() {
   // PocketBase serves this page, so the API is same-origin — no host config.
   const PB = window.location.origin;
@@ -1173,7 +1186,7 @@ function tagPage() {
           const CHECKOUT = ['installation','point_to_point','energization','loop_check','functional','performance'];
           const [rpRes, ckRes] = await Promise.all([
             fetch(`${PB}/api/collections/checklist_templates/records?filter=(${encodeURIComponent(`tag_type='${this.tag.tag_type}' && phase != ''`)})&fields=phase&perPage=50`),
-            fetch(`${PB}/api/collections/checks/records?filter=(${encodeURIComponent(`tag='${this.tag.id}'`)})&sort=-created&perPage=200`),
+            fetchAll(`${PB}/api/collections/checks/records?filter=(${encodeURIComponent(`tag='${this.tag.id}'`)})&sort=-created,-@rowid`),
           ]);
           const templated = [...new Set((await rpRes.json()).items.map(t => t.phase))];
           // phases_na is forgiving free text (phase keys or friendly labels);
@@ -1187,7 +1200,7 @@ function tagPage() {
           // Training milestone: applicable when the type has a training
           // template and the tag hasn't marked it N/A (ADR 0009 + 0013).
           this.hasTraining = templated.includes('training') && !na.has(this.norm('training'));
-          this.checks = (await ckRes.json()).items;
+          this.checks = await ckRes;
         }
 
         // 6. Instrument calibration ledger. Header, point rows, and reports
@@ -1515,12 +1528,14 @@ function tagPage() {
     async exportLedger() {
       const rows = [['tag','phase','result','performed_by','witnessed_by',
         'performed_at','test_equipment','prompt','item_result','value','note']];
-      const ids = this.checks.map(c => c.id);
-      let items = [];
-      if (ids.length) {
-        const f = encodeURIComponent('(' + ids.map(id => `check='${id}'`).join(' || ') + ')');
-        const r = await fetch(`${PB}/api/collections/check_items/records?filter=${f}&sort=created&perPage=2000`);
-        items = (await r.json()).items;
+      // Filtered through the relation: a list of check ids outgrows the URL.
+      let items;
+      try {
+        items = await fetchAll(`${PB}/api/collections/check_items/records` +
+          `?filter=(${encodeURIComponent(`check.tag='${this.tag.id}'`)})&sort=created,@rowid`);
+      } catch (err) {
+        alert('Could not export the ledger. No file was saved. (' + err.message + ')');
+        return;
       }
       const byCheck = {};
       for (const it of items) (byCheck[it.check] = byCheck[it.check] || []).push(it);
@@ -1536,8 +1551,15 @@ function tagPage() {
             c.witnessed_by, at, c.test_equipment_note, it.prompt, it.result, it.value, it.note]);
         }
       }
+      // A spreadsheet runs a cell that starts with = + - @ tab or CR as a
+      // formula, and some of this text comes from accountless writes. A leading
+      // apostrophe makes it text; plain negative numbers stay numbers.
+      const safe = (v) => {
+        const s = String(v ?? '');
+        return /^[=+\-@\t\r]/.test(s) && !/^-(\d+(\.\d*)?|\.\d+)$/.test(s) ? "'" + s : s;
+      };
       const csv = rows.map(r => r.map(v =>
-        '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"').join(',')).join('\r\n');
+        '"' + safe(v).replace(/"/g, '""') + '"').join(',')).join('\r\n');
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
       a.download = this.tag.tag_number + '_checks.csv';

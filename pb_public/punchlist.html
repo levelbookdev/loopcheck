@@ -41,6 +41,8 @@
   .punch .kind { font-size: 11px; font-weight: 700; letter-spacing: .06em;
                  text-transform: uppercase; color: var(--steel); margin-left: 6px; }
   .punch .status-closed { font-weight: 800; color: var(--steel); }
+  /* A long unbroken string must wrap, not widen the phone page or the sheet. */
+  .punch .desc, .punch .line { overflow-wrap: anywhere; }
 
   .toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 14px 0; }
   /* Office actions share one short row so the list itself starts near the top
@@ -142,9 +144,9 @@
               <div class="line">
                 <span x-text="'Severity ' + p.severity"></span>
                 <span x-show="systemLabel(p)" x-text="' · ' + systemLabel(p)"></span>
-                <span x-show="p.assigned_party" x-text="' · ' + prettyParty(p.assigned_party)"></span>
+                <span x-text="' · ' + (prettyParty(p.assigned_party) || 'No owner')"></span>
                 <span x-show="p.created_by" x-text="' · flagged by ' + p.created_by"></span>
-                <span x-text="' · ' + fmtDate(p.created)"></span>
+                <span x-text="' · ' + fmtDate(p.created) + (p.status === 'open' ? ' · ' + age(p.created) : '')"></span>
               </div>
               <div class="line" x-show="p.status === 'closed'">
                 <span class="status-closed">CLOSED</span>
@@ -231,6 +233,13 @@ function punchList() {
       return new Date(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
     },
 
+    // Whole calendar days on this device's clock, so "1 day" means yesterday.
+    age(d) {
+      const day = (t) => new Date(t.getFullYear(), t.getMonth(), t.getDate());
+      const n = Math.max(0, Math.round((day(new Date()) - day(new Date(d))) / 86400000));
+      return n + (n === 1 ? ' day old' : ' days old');
+    },
+
     async reload() { this.state = 'loading'; await this.load(); },
 
     async load() {
@@ -264,8 +273,6 @@ function punchList() {
         // (`services` is structurally PII-free since migration 1789000020, but
         //  the explicit list keeps that guarantee visible at the call site.)
         const scope = this.systemId ? `system='${this.systemId}'` : `project='${this.projectId}'`;
-        const filter = encodeURIComponent(
-          this.includeClosed ? scope : `${scope} && status='open'`);
         const fields = [
           'id', 'severity', 'status', 'description', 'assigned_party',
           'created_by', 'created', 'closed_at', 'closed_by',
@@ -275,12 +282,27 @@ function punchList() {
           'expand.service.address',
           'expand.segment.segment_id',
         ].join(',');
-        const res = await fetch(
-          `${PB}/api/collections/punch_items/records` +
-          `?filter=(${filter})&expand=tag,system,service,segment` +
-          `&fields=${fields}&sort=created&perPage=1000`);
-        if (!res.ok) throw new Error('punch items unavailable (' + res.status + ')');
-        this.items = (await res.json()).items;
+        // PocketBase returns at most 1000 records a request, so read until a
+        // short page. Each page starts after the last record seen rather than
+        // at a page number: an item closed mid-load would shift numbered pages
+        // and drop one unnoticed. A failed page fails the whole report.
+        const base = this.includeClosed ? scope : `${scope} && status='open'`;
+        const all = [];
+        let after = '';
+        for (;;) {
+          const filter = encodeURIComponent(`(${base}${after})`);
+          const res = await fetch(
+            `${PB}/api/collections/punch_items/records` +
+            `?filter=${filter}&expand=tag,system,service,segment` +
+            `&fields=${fields}&sort=created,id&perPage=1000&skipTotal=1`);
+          if (!res.ok) throw new Error('punch items unavailable (' + res.status + ')');
+          const data = await res.json();
+          all.push(...data.items);
+          if (!data.items.length || data.items.length < data.perPage) break;
+          const last = data.items[data.items.length - 1];
+          after = ` && (created>'${last.created}' || (created='${last.created}' && id>'${last.id}'))`;
+        }
+        this.items = all;
 
         // Sort within a severity: system number, then subject, so the printed
         // sheet walks the job in a stable order run to run. Items with no
@@ -338,9 +360,16 @@ function punchList() {
           ]);
         }
       }
+      // A spreadsheet runs a cell that starts with = + - @ tab or CR as a
+      // formula, and some of this text comes from accountless writes. A leading
+      // apostrophe makes it text; plain negative numbers stay numbers.
+      const safe = (v) => {
+        const s = String(v ?? '');
+        return /^[=+\-@\t\r]/.test(s) && !/^-(\d+(\.\d*)?|\.\d+)$/.test(s) ? "'" + s : s;
+      };
       const csv = rows.map(r => r.map(cell => {
-        const s = String(cell ?? '');
-        return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+        const s = safe(cell);
+        return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
       }).join(',')).join('\r\n');
       const scope = this.systemId ? (this.system?.number || 'system')
                                   : (this.project?.name || 'project');

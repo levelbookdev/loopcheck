@@ -22,6 +22,15 @@ Next milestone is **M2 — Shutdown Runbooks + Punch List** (→ v0.10.0). See
 
 ### Fixed
 
+- **CSV exports no longer carry live spreadsheet formulas** (punch list, check
+  ledger, rotation board). A cell starting with `=`, `+`, `-`, `@`, tab or
+  carriage return gets a leading apostrophe; plain negative numbers are left
+  alone.
+- **The check-ledger export and printed pages read every record.** The ledger
+  CSV stopped at 200 checks and 1,000 items. The check record, readiness matrix,
+  closeout package, QR labels and turnover board had the same kind of cap.
+- **The punch list loads every item.** It stopped at 1,000 without saying so.
+  Each open item now shows its age in days, and unassigned items say "No owner".
 - **Capture forms stamp today's date, not tomorrow's (task 127).** The
   check, calibration, rotation-check and notice-batch forms took their default
   date from `toISOString()`, which is UTC, so anything logged after 4 PM

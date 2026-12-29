@@ -150,6 +150,19 @@
 </div>
 
 <script>
+// PocketBase returns at most 1000 records a request, and this page ends up in
+// a file or on paper: read every page, or fail.
+async function fetchAll(url, opts) {
+  const out = new Map();
+  for (let page = 1; ; page++) {
+    const res = await fetch(`${url}&perPage=500&page=${page}`, opts);
+    if (!res.ok) throw new Error('API error ' + res.status);
+    const data = await res.json();
+    for (const r of data.items) out.set(r.id ?? r, r);
+    if (page >= data.totalPages) return [...out.values()];
+  }
+}
+
 function packagePage() {
   const PB = window.location.origin;
   return {
@@ -249,17 +262,17 @@ function packagePage() {
         const f = encodeURIComponent(`project='${this.projectId}'`);
         const A = { headers: { ...lcAuth.header() } }; // the auth-gated reads
         const [sRes, tRes, wRes, rRes, cRes] = await Promise.all([
-          fetch(`${PB}/api/collections/systems/records?filter=(${f})&sort=number&perPage=500`),
-          fetch(`${PB}/api/collections/tags/records?filter=(${f})&perPage=500&fields=id,tag_number,description,system`),
-          fetch(`${PB}/api/collections/warranties/records?filter=(${f})&perPage=500`, A),
-          fetch(`${PB}/api/collections/closeout_requirements/records?filter=(${f})&perPage=1000`, A),
-          fetch(`${PB}/api/collections/warranty_claims/records?filter=(${f})&perPage=1000`, A),
+          fetchAll(`${PB}/api/collections/systems/records?filter=(${f})&sort=number,@rowid`),
+          fetchAll(`${PB}/api/collections/tags/records?filter=(${f})&fields=id,tag_number,description,system&sort=@rowid`),
+          fetchAll(`${PB}/api/collections/warranties/records?filter=(${f})&sort=@rowid`, A),
+          fetchAll(`${PB}/api/collections/closeout_requirements/records?filter=(${f})&sort=@rowid`, A),
+          fetchAll(`${PB}/api/collections/warranty_claims/records?filter=(${f})&sort=@rowid`, A),
         ]);
-        this.systems = (await sRes.json()).items;
-        for (const t of (await tRes.json()).items) this.tagById[t.id] = t;
-        this.warranties = (await wRes.json()).items;
-        this.reqs = (await rRes.json()).items;
-        this.claims = (await cRes.json()).items;
+        this.systems = sRes;
+        for (const t of tRes) this.tagById[t.id] = t;
+        this.warranties = wRes;
+        this.reqs = rRes;
+        this.claims = cRes;
 
         this.state = 'ready';
       } catch (err) {

@@ -131,4 +131,4 @@ LC_URL="$BASE" LC_EMAIL="$DEMO_EMAIL" LC_PASSWORD="$DEMO_PASS" \
   || { echo "FATAL: seed_demo.sh aborted:" >&2; tail -30 "$DATA_DIR/seed.log" >&2; exit 2; }
 
 echo "==> driving the field path in a headless browser"
-LC_BASE="$BASE" node "$BROWSER_DIR/field_path.mjs"
+LC_BASE="$BASE" LC_THROWAWAY=1 node "$BROWSER_DIR/field_path.mjs"

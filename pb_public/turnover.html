@@ -209,6 +209,19 @@
 </div>
 
 <script>
+// PocketBase returns at most 1000 records a request, and this page ends up in
+// a file or on paper: read every page, or fail.
+async function fetchAll(url, opts) {
+  const out = new Map();
+  for (let page = 1; ; page++) {
+    const res = await fetch(`${url}&perPage=500&page=${page}`, opts);
+    if (!res.ok) throw new Error('API error ' + res.status);
+    const data = await res.json();
+    for (const r of data.items) out.set(r.id ?? r, r);
+    if (page >= data.totalPages) return [...out.values()];
+  }
+}
+
 function turnoverPage() {
   const PB = window.location.origin;
   return {
@@ -277,11 +290,11 @@ function turnoverPage() {
 
         const pf = encodeURIComponent(`project='${this.projectId}'`);
         const [sysRes, pkgRes] = await Promise.all([
-          fetch(`${PB}/api/collections/systems/records?filter=(${pf})&sort=startup_sequence,number&perPage=500&fields=id,number,name`),
-          fetch(`${PB}/api/collections/turnover_packages/records?filter=(${pf})&sort=-created&perPage=500`),
+          fetchAll(`${PB}/api/collections/systems/records?filter=(${pf})&sort=startup_sequence,number,@rowid&fields=id,number,name`),
+          fetchAll(`${PB}/api/collections/turnover_packages/records?filter=(${pf})&sort=-created,@rowid`),
         ]);
-        this.systems = (await sysRes.json()).items || [];
-        this.packages = (await pkgRes.json()).items || [];
+        this.systems = sysRes;
+        this.packages = pkgRes;
 
         // Superseded set: any package referenced by another's `supersedes`.
         const sup = {};
@@ -290,10 +303,15 @@ function turnoverPage() {
 
         // Signatures on these packages.
         if (this.packages.length) {
-          const ors = this.packages.map(p => `subject_id='${p.id}'`).join(" || ");
-          const sf = encodeURIComponent(`subject_collection='turnover_packages' && (${ors})`);
-          const sRes = await fetch(`${PB}/api/collections/signatures/records?filter=(${sf})&sort=created&perPage=500`);
-          this.signatures = (await sRes.json()).items || [];
+          // A few dozen ids at a time: one long OR list is refused outright,
+          // which would print every package as unsigned.
+          const sigs = [];
+          for (let i = 0; i < this.packages.length; i += 40) {
+            const ors = this.packages.slice(i, i + 40).map(p => `subject_id='${p.id}'`).join(" || ");
+            const sf = encodeURIComponent(`subject_collection='turnover_packages' && (${ors})`);
+            sigs.push(...await fetchAll(`${PB}/api/collections/signatures/records?filter=(${sf})&sort=created,@rowid`));
+          }
+          this.signatures = sigs;
         }
 
         // Drift: checks are APPEND-ONLY, so a scope's live count only ever

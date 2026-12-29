@@ -392,9 +392,16 @@ function rotationBoard() {
           ]);
         }
       }
+      // A spreadsheet runs a cell that starts with = + - @ tab or CR as a
+      // formula, and some of this text comes from accountless writes. A leading
+      // apostrophe makes it text; plain negative numbers stay numbers.
+      const safe = (v) => {
+        const s = String(v ?? '');
+        return /^[=+\-@\t\r]/.test(s) && !/^-(\d+(\.\d*)?|\.\d+)$/.test(s) ? "'" + s : s;
+      };
       const csv = rows.map(r => r.map(cell => {
-        const s = String(cell ?? '');
-        return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+        const s = safe(cell);
+        return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
       }).join(',')).join('\r\n');
       const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
       const a = document.createElement('a');

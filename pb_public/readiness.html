@@ -164,6 +164,19 @@
 </div>
 
 <script>
+// PocketBase returns at most 1000 records a request, and this page ends up in
+// a file or on paper: read every page, or fail.
+async function fetchAll(url, opts) {
+  const out = new Map();
+  for (let page = 1; ; page++) {
+    const res = await fetch(`${url}&perPage=500&page=${page}`, opts);
+    if (!res.ok) throw new Error('API error ' + res.status);
+    const data = await res.json();
+    for (const r of data.items) out.set(r.id ?? r, r);
+    if (page >= data.totalPages) return [...out.values()];
+  }
+}
+
 function readinessPage() {
   const PB = window.location.origin;
   return {
@@ -305,19 +318,19 @@ function readinessPage() {
         const ckF = encodeURIComponent(`tag.project='${this.projectId}'`);
         const tplF = encodeURIComponent(`subject_kind='tag' && phase != ''`);
         const [sRes, tRes, rRes, ckRes, tplRes] = await Promise.all([
-          fetch(`${PB}/api/collections/systems/records?filter=(${f})&sort=startup_sequence,number&perPage=500`),
-          fetch(`${PB}/api/collections/tags/records?filter=(${f})&sort=tag_number&perPage=1000&fields=id,tag_number,system,description,tag_type,phases_na`),
-          fetch(`${PB}/api/collections/closeout_requirements/records?filter=(${f})&perPage=2000`,
+          fetchAll(`${PB}/api/collections/systems/records?filter=(${f})&sort=startup_sequence,number,@rowid`),
+          fetchAll(`${PB}/api/collections/tags/records?filter=(${f})&sort=tag_number,@rowid&fields=id,tag_number,system,description,tag_type,phases_na`),
+          fetchAll(`${PB}/api/collections/closeout_requirements/records?filter=(${f})&sort=@rowid`,
                 { headers: { ...lcAuth.header() } }),
-          fetch(`${PB}/api/collections/checks/records?filter=(${ckF})&perPage=2000&fields=tag,phase,result,performed_at,created`),
-          fetch(`${PB}/api/collections/checklist_templates/records?filter=(${tplF})&perPage=200&fields=tag_type,phase`),
+          fetchAll(`${PB}/api/collections/checks/records?filter=(${ckF})&fields=tag,phase,result,performed_at,created&sort=@rowid`),
+          fetchAll(`${PB}/api/collections/checklist_templates/records?filter=(${tplF})&fields=tag_type,phase&sort=@rowid`),
         ]);
-        this.systems = (await sRes.json()).items;
-        this.tags = (await tRes.json()).items;
-        this.reqs = (await rRes.json()).items;
+        this.systems = sRes;
+        this.tags = tRes;
+        this.reqs = rRes;
 
         // group checks by tag then phase
-        const checks = (await ckRes.json()).items;
+        const checks = ckRes;
         const byTag = {};
         for (const c of checks) {
           if (!c.tag || !c.phase) continue;
@@ -329,7 +342,7 @@ function readinessPage() {
 
         // required-phases map: tag_type -> Set(phase)
         const map = {};
-        for (const t of (await tplRes.json()).items)
+        for (const t of tplRes)
           (map[t.tag_type] = map[t.tag_type] || new Set()).add(t.phase);
         this.templatedByType = map;
 

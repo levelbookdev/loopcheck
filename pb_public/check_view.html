@@ -130,6 +130,19 @@
 </div>
 
 <script>
+// PocketBase returns at most 1000 records a request, and this page ends up in
+// a file or on paper: read every page, or fail.
+async function fetchAll(url, opts) {
+  const out = new Map();
+  for (let page = 1; ; page++) {
+    const res = await fetch(`${url}&perPage=500&page=${page}`, opts);
+    if (!res.ok) throw new Error('API error ' + res.status);
+    const data = await res.json();
+    for (const r of data.items) out.set(r.id ?? r, r);
+    if (page >= data.totalPages) return [...out.values()];
+  }
+}
+
 function checkView() {
   const PB = window.location.origin;
   return {
@@ -181,16 +194,15 @@ function checkView() {
 
         // The frozen answered lines, in the order they were written.
         const f = encodeURIComponent(`check='${this.checkId}'`);
-        const iRes = await fetch(
-          `${PB}/api/collections/check_items/records?filter=(${f})&sort=created&perPage=500`);
-        this.items = (await iRes.json()).items;
+        this.items = await fetchAll(
+          `${PB}/api/collections/check_items/records?filter=(${f})&sort=created,@rowid`);
 
         // Photos attached to any of these lines (polymorphic attachments).
         if (this.items.length) {
           const ors = this.items.map(it => `parent_id='${it.id}'`).join(' || ');
           const aFilter = encodeURIComponent(`parent_collection='check_items' && (${ors})`);
-          const aRes = await fetch(`${PB}/api/collections/attachments/records?filter=(${aFilter})&perPage=500`);
-          for (const a of (await aRes.json()).items) {
+          const atts = await fetchAll(`${PB}/api/collections/attachments/records?filter=(${aFilter})&sort=@rowid`);
+          for (const a of atts) {
             this.photos[a.parent_id] = `${PB}/api/files/attachments/${a.id}/${a.file}`;
           }
         }
